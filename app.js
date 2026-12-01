@@ -148,20 +148,118 @@
   });
 
   $("assets-list").addEventListener("click", async (event) => {
-    const b=event.target.closest("[data-generate-analysis]");if(!b)return;
-    b.disabled=true;b.textContent="Analisi…";
-    try{
-      const {data:{user}}=await client.auth.getUser();if(!user||user.email?.toLowerCase()!==ALLOWED_EMAIL)throw new Error("Utente non autorizzato.");
-      const id=b.dataset.generateAnalysis;
-      const rs=await Promise.all([client.from("assets").select("id,symbol,name,currency,asset_type").eq("id",id).single(),client.from("price_history").select("trade_date,close,currency,source,source_url").eq("asset_id",id).order("trade_date",{ascending:false}).limit(80),client.from("market_fundamentals").select("metric,metric_label,value,unit,period_end,source_url").eq("asset_id",id).order("period_end",{ascending:false}).limit(100)]);
-      for(const x of rs)if(x.error)throw new Error(x.error.message);
-      const asset=rs[0].data,prices=rs[1].data||[],facts=rs[2].data||[],ordered=[...prices].sort((a,b)=>a.trade_date.localeCompare(b.trade_date)),closes=ordered.map(x=>Number(x.close)).filter(Number.isFinite),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,last=ordered.at(-1),ma20=closes.length>=20?mean(closes.slice(-20)):null,ma50=closes.length>=50?mean(closes.slice(-50)):null,ret20=closes.length>=21?(closes.at(-1)/closes.at(-21)-1)*100:null;
-      const technical=["Sedute disponibili: "+closes.length,last?"Ultima chiusura: "+last.close+" "+(last.currency||asset.currency)+" ("+last.trade_date+"), fonte "+last.source:"Prezzo non disponibile",ma20===null?"Media mobile 20 sedute: dati insufficienti":"Media mobile 20 sedute: "+ma20.toFixed(4),ma50===null?"Media mobile 50 sedute: dati insufficienti":"Media mobile 50 sedute: "+ma50.toFixed(4),ret20===null?"Variazione 20 sedute: dati insufficienti":"Variazione 20 sedute: "+ret20.toFixed(2)+"%"];
-      const groups=new Map();for(const f of facts){if(!groups.has(f.metric))groups.set(f.metric,[]);groups.get(f.metric).push(f);}const fundamentals=[];for(const rows of groups.values()){rows.sort((a,b)=>b.period_end.localeCompare(a.period_end));const x=rows[0],p=rows[1],g=p&&Number(p.value)!==0?(Number(x.value)/Number(p.value)-1)*100:null;fundamentals.push(x.metric_label+": "+Number(x.value).toLocaleString("it-IT")+" "+x.unit+" ("+x.period_end+")"+(g===null?"":"; variazione periodo precedente "+g.toFixed(2)+"%"));}
-      const gaps=[];if(!prices.length)gaps.push("storico prezzi assente");if(!facts.length)gaps.push("fondamentali SEC assenti");if(closes.length<50)gaps.push("meno di 50 sedute");const sources=[...new Set([...prices,...facts].map(x=>x.source_url).filter(Boolean))].map(url=>({url}));
-      const payload={user_id:user.id,asset_id:asset.id,report_type:asset.asset_type==="etf"?"etf":asset.asset_type==="ipo"?"ipo":asset.asset_type==="stock"?"equity":"market",verdict:"watch",title:"Scheda dati automatica — "+asset.symbol,executive_summary:"Scheda basata sui dati già presenti: "+prices.length+" prezzi e "+facts.length+" osservazioni fondamentali. "+(gaps.length?"Copertura incompleta: "+gaps.join("; ")+".":"Dati storici disponibili; servono ulteriori verifiche prima di una valutazione."),currency:last?.currency||asset.currency||"USD",current_price:last?Number(last.close):null,fundamentals:{notes:fundamentals.length?fundamentals.join("\n"):"Nessun dato SEC disponibile."},technicals:{notes:technical.join("\n")},risks:gaps,scenarios:{bull:"Non elaborato: mancano stime documentate.",base:"Non elaborato: mancano stime documentate.",bear:"Non elaborato: mancano stime documentate."},sources};
-      const saved=await client.from("research_reports").insert(payload);if(saved.error)throw new Error(saved.error.message);$("market-message").textContent="Scheda dati creata e salvata. Verdetto prudenziale: monitorare; non è una raccomandazione d'acquisto.";await loadDashboard(user);
-    }catch(e){$("market-message").textContent="Analisi non riuscita: "+(e.message||"errore");}finally{b.disabled=false;b.textContent="Analizza dati";}
+    const button = event.target.closest("[data-generate-analysis]");
+    if (!button) return;
+    button.disabled = true;
+    button.textContent = "Analisi…";
+    const status = $("market-message");
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user || user.email?.toLowerCase() !== ALLOWED_EMAIL) throw new Error("Utente non autorizzato.");
+      const assetId = button.dataset.generateAnalysis;
+      const [assetResult, priceResult, factResult] = await Promise.all([
+        client.from("assets").select("id,symbol,name,currency,asset_type").eq("id", assetId).single(),
+        client.from("price_history").select("trade_date,close,high,low,volume,currency,source,source_url").eq("asset_id", assetId).order("trade_date", { ascending: false }).limit(100),
+        client.from("market_fundamentals").select("metric,metric_label,value,unit,period_end,source_url").eq("asset_id", assetId).order("period_end", { ascending: false }).limit(150)
+      ]);
+      for (const result of [assetResult, priceResult, factResult]) if (result.error) throw new Error(result.error.message);
+      const asset = assetResult.data;
+      const prices = [...(priceResult.data || [])].sort((a,b) => a.trade_date.localeCompare(b.trade_date));
+      const facts = factResult.data || [];
+      const closes = prices.map(row => Number(row.close)).filter(Number.isFinite);
+      const mean = values => values.length ? values.reduce((sum,value)=>sum+value,0)/values.length : null;
+      const pct = (a,b) => Number.isFinite(a) && Number.isFinite(b) && b !== 0 ? (a/b-1)*100 : null;
+      const last = prices.at(-1);
+      const movingAverage = period => closes.length >= period ? mean(closes.slice(-period)) : null;
+      const ma20 = movingAverage(20), ma50 = movingAverage(50);
+      const return20 = closes.length >= 21 ? pct(closes.at(-1), closes.at(-21)) : null;
+      const return60 = closes.length >= 61 ? pct(closes.at(-1), closes.at(-61)) : null;
+      const dailyReturns = closes.slice(1).map((value,index)=>value/closes[index]-1).filter(Number.isFinite);
+      const recentReturns = dailyReturns.slice(-60);
+      const averageReturn = mean(recentReturns);
+      const variance = recentReturns.length > 1 ? mean(recentReturns.map(value=>(value-averageReturn)**2)) : null;
+      const annualVolatility = variance === null ? null : Math.sqrt(variance*252)*100;
+      let peak = -Infinity, maxDrawdown = 0;
+      for (const close of closes) { peak=Math.max(peak,close); if(peak>0) maxDrawdown=Math.min(maxDrawdown,(close/peak-1)*100); }
+      const changes = closes.slice(1).map((value,index)=>value-closes[index]);
+      const gains = changes.slice(-14).map(value=>Math.max(value,0));
+      const losses = changes.slice(-14).map(value=>Math.max(-value,0));
+      const avgGain = mean(gains), avgLoss = mean(losses);
+      const rsi14 = changes.length >= 14 ? (avgLoss===0 ? 100 : 100-(100/(1+avgGain/avgLoss))) : null;
+      const last20 = prices.slice(-20);
+      const support20 = last20.length ? Math.min(...last20.map(row=>Number(row.low ?? row.close)).filter(Number.isFinite)) : null;
+      const resistance20 = last20.length ? Math.max(...last20.map(row=>Number(row.high ?? row.close)).filter(Number.isFinite)) : null;
+      const volumes = prices.slice(-20).map(row=>Number(row.volume)).filter(value=>Number.isFinite(value)&&value>0);
+      const volumeAverage = mean(volumes);
+      const latestVolume = Number(last?.volume);
+      const volumeVsAverage = volumeAverage && Number.isFinite(latestVolume) ? (latestVolume/volumeAverage-1)*100 : null;
+      const technicalLines = [
+        "Sedute disponibili: "+closes.length,
+        last ? "Ultima chiusura: "+last.close+" "+(last.currency||asset.currency||"")+" ("+last.trade_date+"), fonte "+last.source : "Prezzo non disponibile",
+        ma20===null ? "Media mobile 20 sedute: dati insufficienti" : "Media mobile 20 sedute: "+ma20.toFixed(4),
+        ma50===null ? "Media mobile 50 sedute: dati insufficienti" : "Media mobile 50 sedute: "+ma50.toFixed(4),
+        return20===null ? "Rendimento 20 sedute: dati insufficienti" : "Rendimento 20 sedute: "+return20.toFixed(2)+"%",
+        return60===null ? "Rendimento 60 sedute: dati insufficienti" : "Rendimento 60 sedute: "+return60.toFixed(2)+"%",
+        rsi14===null ? "RSI(14): dati insufficienti" : "RSI(14): "+rsi14.toFixed(1),
+        annualVolatility===null ? "Volatilità annualizzata: dati insufficienti" : "Volatilità storica annualizzata (finestra max 60 sedute): "+annualVolatility.toFixed(1)+"%",
+        "Massimo drawdown osservato nel campione: "+maxDrawdown.toFixed(2)+"%",
+        support20===null || !Number.isFinite(support20) ? "Supporto indicativo 20 sedute: n.d." : "Minimo 20 sedute (supporto indicativo): "+support20.toFixed(4),
+        resistance20===null || !Number.isFinite(resistance20) ? "Massimo 20 sedute (resistenza indicativa): n.d." : "Massimo 20 sedute (resistenza indicativa): "+resistance20.toFixed(4),
+        volumeVsAverage===null ? "Volume vs media 20 sedute: non disponibile" : "Ultimo volume vs media 20 sedute: "+volumeVsAverage.toFixed(1)+"%"
+      ];
+      const grouped = new Map();
+      for (const fact of facts) { if(!grouped.has(fact.metric)) grouped.set(fact.metric,[]); grouped.get(fact.metric).push(fact); }
+      const fundamentalLines = [];
+      const metricValues = {};
+      for (const [metric,rows] of grouped) {
+        rows.sort((a,b)=>b.period_end.localeCompare(a.period_end));
+        const current=rows[0], previous=rows.find(row=>row.period_end<current.period_end);
+        const growth=previous ? pct(Number(current.value),Number(previous.value)) : null;
+        metricValues[metric]=Number(current.value);
+        fundamentalLines.push(current.metric_label+": "+Number(current.value).toLocaleString("it-IT")+" "+current.unit+" ("+current.period_end+")"+(growth===null?"":"; variazione vs ultimo periodo disponibile "+growth.toFixed(2)+"%"));
+      }
+      const derived=[];
+      const revenue=metricValues.revenue, netIncome=metricValues.net_income, cashFlow=metricValues.operating_cash_flow;
+      if(Number.isFinite(revenue)&&revenue>0&&Number.isFinite(netIncome)) derived.push("Margine netto calcolato: "+(netIncome/revenue*100).toFixed(2)+"%");
+      if(Number.isFinite(revenue)&&revenue>0&&Number.isFinite(cashFlow)) derived.push("Margine di cassa operativo calcolato: "+(cashFlow/revenue*100).toFixed(2)+"%");
+      if(Number.isFinite(metricValues.total_assets)&&metricValues.total_assets>0&&Number.isFinite(metricValues.total_liabilities)) derived.push("Passività / totale attivo: "+(metricValues.total_liabilities/metricValues.total_assets*100).toFixed(2)+"%");
+      fundamentalLines.push(...derived);
+      const gaps=[];
+      if(!prices.length) gaps.push("storico prezzi assente");
+      if(prices.length<50) gaps.push("meno di 50 sedute");
+      if(!facts.length) gaps.push("fondamentali SEC assenti");
+      if(!Number.isFinite(revenue)||!Number.isFinite(netIncome)) gaps.push("dati di conto economico incompleti");
+      if(!Number.isFinite(metricValues.operating_cash_flow)) gaps.push("cash flow operativo non disponibile");
+      const sourceUrls=[...new Set([...prices,...facts].map(row=>row.source_url).filter(Boolean))];
+      const summary="Analisi quantitativa preliminare di "+asset.symbol+": "+prices.length+" sedute e "+facts.length+" osservazioni fondamentali. "+(gaps.length?"Copertura incompleta: "+gaps.join("; ")+". ":"")+
+        "Gli indicatori tecnici descrivono il campione storico e non costituiscono previsioni. Non è stato calcolato un fair value perché mancano dati completi e comparabili su prezzo/azioni, stime e multipli.";
+      const risks=[...gaps];
+      if(rsi14!==null&&rsi14>=70) risks.push("RSI elevato: possibile eccesso di acquisti nel breve periodo, non segnale autonomo.");
+      if(rsi14!==null&&rsi14<=30) risks.push("RSI basso: possibile eccesso di vendite nel breve periodo, non segnale autonomo.");
+      if(annualVolatility!==null&&annualVolatility>=40) risks.push("Volatilità storica elevata nel campione.");
+      if(maxDrawdown<=-20) risks.push("Drawdown storico del campione superiore al 20%.");
+      const payload={
+        user_id:user.id,asset_id:asset.id,report_type:asset.asset_type==="etf"?"etf":asset.asset_type==="ipo"?"ipo":asset.asset_type==="stock"?"equity":"market",
+        verdict:"watch",title:"Analisi quantitativa — "+asset.symbol+" — "+new Date().toLocaleDateString("it-IT"),
+        executive_summary:summary,currency:last?.currency||asset.currency||"EUR",current_price:last?Number(last.close):null,
+        fundamentals:{notes:fundamentalLines.length?fundamentalLines.join("\n"):"Nessun dato SEC disponibile."},
+        technicals:{notes:technicalLines.join("\n"),method:"Indicatori calcolati sulle chiusure giornaliere presenti in archivio; volatilità annualizzata su 252 sedute."},
+        risks,scenarios:{
+          bull:"Scenario non stimato: servono previsioni documentate su ricavi, margini, flussi di cassa e multipli.",
+          base:"Scenario non stimato: nessuna proiezione del prezzo viene inventata.",
+          bear:"Scenario non stimato: completare analisi fondamentale, debito, liquidità e rischi specifici."
+        },sources:sourceUrls.map(url=>({url}))
+      };
+      const {error:saveError}=await client.from("research_reports").insert(payload);
+      if(saveError) throw new Error("Salvataggio report fallito: "+saveError.message);
+      status.textContent="Analisi quantitativa salvata. Verdetto: monitorare. "+gaps.length+" lacune informative da completare.";
+      await loadDashboard(user);
+    } catch(error) {
+      status.textContent="Analisi non riuscita: "+(error.message||"errore imprevisto");
+    } finally {
+      button.disabled=false;
+      button.textContent="Analizza dati";
+    }
   });
 
   $("assets-list").addEventListener("click", async (event) => {
@@ -229,7 +327,7 @@
   async function loadDashboard(user) {
     const [assets, reports, ipos] = await Promise.all([
       client.from("assets").select("id,symbol,name,exchange,currency,asset_type,notes").order("created_at", { ascending: false }),
-      client.from("research_reports").select("id,title,verdict,report_type,executive_summary,investment_thesis,current_price,entry_low,entry_high,target_price,invalidation_price,currency,risk_level,horizon_months,risks,fundamentals,technicals,scenarios,sources,researched_at,assets(symbol,name)").order("researched_at", { ascending: false }).limit(50),
+      client.from("research_reports").select("id,title,verdict,report_type,executive_summary,investment_thesis,current_price,entry_low,entry_high,target_price,invalidation_price,currency,risk_level,horizon_months,risks,fundamentals,technicals,scenarios,sources,researched_at,assets(symbol,name)", { count: "exact" }).order("researched_at", { ascending: false }).limit(50),
       client.from("ipo_candidates").select("id", { count: "exact", head: true })
     ]);
     if (assets.error || reports.error || ipos.error) {
@@ -238,7 +336,7 @@
     }
     $("asset-count").textContent = assets.data.length;
     $("research-asset").innerHTML = '<option value="">Analisi generale / mercato</option>' + assets.data.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.symbol + " — " + a.name) + '</option>').join("");
-    $("report-count").textContent = reports.data.length;
+    $("report-count").textContent = reports.count ?? reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
       '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + (a.notes ? ' · ' + escapeHtml(a.notes) : '') + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button><button class="mini-button" type="button" data-generate-analysis="' + escapeHtml(a.id) + '">Analizza dati</button></div></div>'
@@ -268,7 +366,7 @@
 
   async function loadFundamentals() {
     const { data, error } = await client.from("market_fundamentals")
-      .select("asset_id,metric,metric_label,value,unit,period_end,source,source_url")
+      .select("asset_id,metric,metric_label,value,unit,period_end,source,source_url,assets(symbol,currency)")
       .order("period_end", { ascending: false }).limit(100);
     if (error) {
       $("fundamentals-list").textContent = "Dati fondamentali non disponibili: " + error.message;
@@ -285,7 +383,7 @@
     }
     const rows = [...latest.values()];
     $("fundamentals-list").innerHTML = rows.map(row =>
-      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.metric_label) + '</strong><small>' + escapeHtml(row.period_end) + ' · ' + escapeHtml(row.source) + '</small></div><strong>' + formatValue(row.value, row.unit) + '</strong></div>'
+      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.metric_label) + '</strong><small>' + escapeHtml(row.period_end) + ' · ' + escapeHtml(row.source) + '</small></div><strong>' + formatValue(row.value, row.unit, row.assets?.currency || 'USD') + '</strong></div>'
     ).join("");
   }
 
