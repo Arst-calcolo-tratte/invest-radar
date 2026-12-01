@@ -122,7 +122,7 @@
 
   async function loadDashboard(user) {
     const [assets, reports, ipos] = await Promise.all([
-      client.from("assets").select("id,symbol,name,exchange,currency,asset_type").order("created_at", { ascending: false }),
+      client.from("assets").select("id,symbol,name,exchange,currency,asset_type,notes").order("created_at", { ascending: false }),
       client.from("research_reports").select("id,title,verdict,researched_at").order("researched_at", { ascending: false }).limit(5),
       client.from("ipo_candidates").select("id", { count: "exact", head: true })
     ]);
@@ -134,7 +134,7 @@
     $("report-count").textContent = reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
-      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button></div></div>'
+      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + (a.notes ? ' · ' + escapeHtml(a.notes) : '') + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button></div></div>'
     ).join("") : "Nessuno strumento inserito.";
     $("reports-list").innerHTML = reports.data.length ? reports.data.map(r =>
       '<div class="report-row"><div><strong>' + escapeHtml(r.title) + '</strong><small>' + new Date(r.researched_at).toLocaleDateString("it-IT") + '</small></div><small>' + escapeHtml(r.verdict) + '</small></div>'
