@@ -296,7 +296,7 @@
       const { data, error } = await client.functions.invoke("market-data", { body: { action: "macro" } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      $("fred-message").textContent = data.status === "success" ? "Aggiornate " + data.observations + " osservazioni macro da FRED." : data.message || data.status;
+      $("fred-message").textContent = data.status === "success" ? "Aggiornate " + data.observations + " osservazioni macro da FRED." : (data.error || data.message || (data.failures || []).join(" · ") || data.status);
       await loadFred();
     } catch (error) {
       $("fred-message").textContent = "Errore FRED: " + (error.message || "connessione non riuscita");
@@ -314,7 +314,7 @@
       const { data, error } = await client.functions.invoke("market-data", { body: { action: "ecb" } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      $("ecb-message").textContent = "Aggiornati " + data.series + " cambi di riferimento dalla BCE.";
+      $("ecb-message").textContent = "Aggiornate " + data.series + " serie BCE (" + (data.observations || 0) + " osservazioni).";
       await loadEcb();
     } catch (error) {
       $("ecb-message").textContent = "Errore BCE: " + (error.message || "connessione non riuscita");
