@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Invest Radar — monitoraggio personale di mercati, titoli e IPO.">
+  <title>Invest Radar</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">IR</span><span>Invest Radar<small>PERSONAL MARKET INTELLIGENCE</small></span></a>
+      <span class="status" id="connection-status">Connessione in corso…</span>
+    </header>
+
+    <section id="auth-view" class="auth-wrap">
+      <div class="intro">
+        <p class="eyebrow">IL TUO CENTRO DI CONTROLLO</p>
+        <h1>Investi con metodo.<br><span>Decidi con i dati.</span></h1>
+        <p class="muted">Analisi di mercato, opportunità azionarie e IPO. Nessun ordine automatico: ogni decisione resta tua.</p>
+      </div>
+      <form id="auth-form" class="panel auth-panel">
+        <h2 id="auth-title">Accedi</h2>
+        <label>Email<input id="email" type="email" autocomplete="email" value="mariolik@hotmail.it" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="primary" id="auth-submit" type="submit">Accedi</button>
+        <button class="text-button" id="toggle-auth" type="button">Primo accesso? Crea il tuo account</button>
+        <p class="hint">La registrazione è consentita esclusivamente all'indirizzo autorizzato.</p>
+        <p class="message" id="auth-message" role="status"></p>
+      </form>
+    </section>
+
+    <section id="app-view" hidden>
+      <div class="welcome-row">
+        <div><p class="eyebrow">PANORAMICA PERSONALE</p><h1>Dashboard</h1><p class="muted" id="user-email"></p></div>
+        <button class="secondary" id="logout">Esci</button>
+      </div>
+      <div class="notice"><strong>Modalità ricerca.</strong> I prezzi e le analisi saranno mostrati solo quando collegati a fonti verificabili. Nessun dato di mercato simulato.</div>
+      <div class="metrics">
+        <article class="metric"><span>Strumenti monitorati</span><strong id="asset-count">—</strong><small>Watchlist personale</small></article>
+        <article class="metric"><span>Analisi salvate</span><strong id="report-count">—</strong><small>Report e valutazioni</small></article>
+        <article class="metric"><span>IPO monitorate</span><strong id="ipo-count">—</strong><small>Nuove quotazioni</small></article>
+      </div>
+      <div class="content-grid">
+        <section class="panel">
+          <div class="section-head"><div><p class="eyebrow">WATCHLIST</p><h2>I tuoi strumenti</h2></div></div>
+          <form id="asset-form" class="inline-form">
+            <input id="asset-symbol" placeholder="Ticker (es. GOOGL)" maxlength="24" required>
+            <input id="asset-name" placeholder="Nome società / ETF" maxlength="120" required>
+            <button class="primary" type="submit">Aggiungi</button>
+          </form>
+          <div id="assets-list" class="empty">Nessuno strumento inserito.</div>
+        </section>
+        <section class="panel">
+          <p class="eyebrow">ULTIME VALUTAZIONI</p><h2>Analisi salvate</h2>
+          <div id="reports-list" class="empty">Nessuna analisi ancora disponibile.</div>
+        </section>
+      </div>
+      <footer class="footer">Invest Radar · Informazioni a scopo informativo · Verifica sempre le fonti prima di investire.</footer>
+    </section>
+  </main>
+</body>
+</html>
