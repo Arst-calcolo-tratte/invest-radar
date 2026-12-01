@@ -129,7 +129,7 @@
           if(r.error || r.data?.error || r.data?.status!=="success") throw new Error(r.data?.error || r.error?.message || r.data?.status || "risposta non valida");
           pricesOk++;
         }catch(e){pricesFail++;issues.push(a.symbol+" prezzi: "+(e.message||"errore"));}
-        await new Promise(resolve=>setTimeout(resolve,700));
+        await new Promise(resolve=>setTimeout(resolve,12500));
       }
       for(let i=0;i<assets.length;i++){
         const a=assets[i]; status.textContent="Fondamentali "+(i+1)+"/"+assets.length+": "+a.symbol;
@@ -363,6 +363,63 @@
     await loadEcb();
     await loadFred();
   }
+
+  $("ipo-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button=$("ipo-save"), message=$("ipo-message");
+    button.disabled=true; button.textContent="Salvataggio…"; message.textContent="";
+    try {
+      const {data:{user}}=await client.auth.getUser();
+      if(!user || user.email?.toLowerCase()!==ALLOWED_EMAIL) throw new Error("Utente non autorizzato.");
+      const value=id=>$(id).value.trim();
+      const valuation=value("ipo-valuation")===""?null:Number(value("ipo-valuation"));
+      if(valuation!==null && (!Number.isFinite(valuation)||valuation<0)) throw new Error("Valutazione non valida.");
+      const sources=value("ipo-sources").split("\\n").map(x=>x.trim()).filter(x=>/^https?:\\/\\//i.test(x)).map(url=>({url}));
+      const row={
+        user_id:user.id,company_name:value("ipo-company"),ticker:value("ipo-ticker")||null,
+        exchange:value("ipo-exchange")||null,expected_listing_date:value("ipo-date")||null,
+        status:value("ipo-status"),expected_valuation:valuation,currency:value("ipo-currency")||null,
+        investment_thesis:value("ipo-thesis")||null,sources,last_reviewed_at:new Date().toISOString()
+      };
+      const {error}=await client.from("ipo_candidates").insert(row);
+      if(error) throw error;
+      $("ipo-form").reset();
+      message.textContent="Società IPO aggiunta all'archivio.";
+      await loadIpos(user);
+      const {count}=await client.from("ipo_candidates").select("id",{count:"exact",head:true});
+      $("ipo-count").textContent=count??"—";
+    } catch(error) { message.textContent="Salvataggio IPO non riuscito: "+(error.message||"errore"); }
+    finally {button.disabled=false;button.textContent="Aggiungi IPO";}
+  });
+
+  async function loadIpos(user) {
+    const {data,error}=await client.from("ipo_candidates")
+      .select("id,company_name,ticker,exchange,expected_listing_date,status,expected_valuation,currency,investment_thesis,risks,sources,last_reviewed_at,created_at")
+      .order("expected_listing_date",{ascending:true,nullsFirst:false}).limit(100);
+    if(error){$("ipo-list").textContent="Archivio IPO non disponibile: "+error.message;return;}
+    const labels={rumored:"Rumor",announced:"Annunciata",filed:"Deposito presentato",priced:"Prezzo definito",listed:"Quotata",withdrawn:"Ritirata",monitoring:"Monitoraggio"};
+    $("ipo-list").innerHTML=data?.length?data.map(item=>{
+      const date=item.expected_listing_date?new Date(item.expected_listing_date+"T00:00:00").toLocaleDateString("it-IT"):"Data non comunicata";
+      const valuation=item.expected_valuation==null?"Valutazione n.d.":Number(item.expected_valuation).toLocaleString("it-IT")+" "+(item.currency||"");
+      const links=Array.isArray(item.sources)?item.sources.filter(x=>x?.url&&/^https?:\\/\\//i.test(x.url)).map(x=>'<a href="'+escapeHtml(x.url)+'" target="_blank" rel="noopener noreferrer">Fonte</a>').join(" · "):"";
+      return '<article class="ipo-row"><div><strong>'+escapeHtml(item.company_name)+'</strong><small>'+escapeHtml([item.ticker,item.exchange,date].filter(Boolean).join(" · "))+'</small><small>'+escapeHtml(valuation)+' · '+escapeHtml(labels[item.status]||item.status)+'</small>'+(item.investment_thesis?'<p>'+escapeHtml(item.investment_thesis)+'</p>':"")+(links?'<small>'+links+'</small>':"")+'</div><button class="mini-button" type="button" data-delete-ipo="'+escapeHtml(item.id)+'">Elimina</button></article>';
+    }).join(""):"Nessuna IPO nell'archivio. Aggiungi le società che vuoi seguire e allega sempre una fonte.";
+  }
+
+  $("ipo-list").addEventListener("click",async event=>{
+    const button=event.target.closest("[data-delete-ipo]");if(!button)return;
+    if(!window.confirm("Eliminare questa IPO dall'archivio?"))return;
+    button.disabled=true;
+    try{
+      const {data:{user}}=await client.auth.getUser();
+      if(!user||user.email?.toLowerCase()!==ALLOWED_EMAIL)throw new Error("Utente non autorizzato.");
+      const {error}=await client.from("ipo_candidates").delete().eq("id",button.dataset.deleteIpo);
+      if(error)throw error;
+      await loadIpos(user);
+      const {count}=await client.from("ipo_candidates").select("id",{count:"exact",head:true});
+      $("ipo-count").textContent=count??"—";
+    }catch(error){$("ipo-message").textContent="Eliminazione non riuscita: "+(error.message||"errore");}
+  });
 
   async function loadFundamentals() {
     const { data, error } = await client.from("market_fundamentals")
