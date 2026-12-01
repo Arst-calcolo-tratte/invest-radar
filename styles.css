@@ -271,3 +271,11 @@ button:active{transform:translateY(1px)}
 #fundamentals-list,#price-history-list,#ecb-list,#fred-list{max-height:250px}
 #reports-list{max-height:350px}
 @media(max-width:640px){#fundamentals-list,#price-history-list,#ecb-list,#fred-list{max-height:250px}#reports-list{max-height:330px}}
+
+.ipo-panel{margin:0 0 17px}
+.ipo-form{border-top:1px solid var(--line);padding-top:14px}
+.ipo-form label{display:block;margin:10px 0;font-size:12px}
+.ipo-form input,.ipo-form select,.ipo-form textarea{display:block;width:100%;margin-top:6px;padding:10px 11px;border:1px solid #d5dde6;border-radius:7px;background:#fff;color:var(--text);font:inherit;font-size:13px}
+.ipo-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.ipo-row>div{min-width:0}.ipo-row strong,.ipo-row small{display:block}.ipo-row small{font-size:11px;color:var(--muted);margin-top:3px}.ipo-row p{font-size:12px;margin:6px 0;color:var(--text)}
+@media(max-width:640px){.ipo-row{gap:8px}.ipo-row .mini-button{flex-shrink:0}}
