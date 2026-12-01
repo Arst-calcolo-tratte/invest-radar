@@ -58,9 +58,31 @@
     await loadDashboard(user);
   });
 
+  $("assets-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-sync-asset]");
+    if (!button) return;
+    const assetId = button.dataset.syncAsset;
+    button.disabled = true;
+    button.textContent = "Aggiornamento…";
+    try {
+      const { data, error } = await client.functions.invoke("sync-fundamentals", { body: { asset_id: assetId } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      $("market-message").textContent = data.message || (data.status === "success"
+        ? "Aggiornati " + data.saved + " dati societari da SEC EDGAR per " + data.company + "."
+        : "Nessun dato aggiornato: " + (data.message || data.status || "risposta non disponibile") + ".");
+      await loadFundamentals();
+    } catch (error) {
+      $("market-message").textContent = "Aggiornamento non riuscito: " + (error.message || "errore di connessione");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Aggiorna SEC";
+    }
+  });
+
   async function loadDashboard(user) {
     const [assets, reports, ipos] = await Promise.all([
-      client.from("assets").select("id,symbol,name,exchange,currency").order("created_at", { ascending: false }),
+      client.from("assets").select("id,symbol,name,exchange,currency,asset_type").order("created_at", { ascending: false }),
       client.from("research_reports").select("id,title,verdict,researched_at").order("researched_at", { ascending: false }).limit(5),
       client.from("ipo_candidates").select("id", { count: "exact", head: true })
     ]);
@@ -72,12 +94,43 @@
     $("report-count").textContent = reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
-      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + '</small></div><small>' + escapeHtml(a.currency || "—") + '</small></div>'
+      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button></div></div>'
     ).join("") : "Nessuno strumento inserito.";
     $("reports-list").innerHTML = reports.data.length ? reports.data.map(r =>
       '<div class="report-row"><div><strong>' + escapeHtml(r.title) + '</strong><small>' + new Date(r.researched_at).toLocaleDateString("it-IT") + '</small></div><small>' + escapeHtml(r.verdict) + '</small></div>'
     ).join("") : "Nessuna analisi ancora disponibile.";
     $("user-email").textContent = user.email || "";
+    await loadFundamentals();
+  }
+
+  async function loadFundamentals() {
+    const { data, error } = await client.from("market_fundamentals")
+      .select("asset_id,metric,metric_label,value,unit,period_end,source,source_url")
+      .order("period_end", { ascending: false }).limit(100);
+    if (error) {
+      $("fundamentals-list").textContent = "Dati fondamentali non disponibili: " + error.message;
+      return;
+    }
+    if (!data?.length) {
+      $("fundamentals-list").textContent = "Nessun dato ancora acquisito. Inserisci un ticker USA nella watchlist e premi «Aggiorna SEC».";
+      return;
+    }
+    const latest = new Map();
+    for (const row of data) {
+      const key = row.asset_id + ":" + row.metric;
+      if (!latest.has(key)) latest.set(key, row);
+    }
+    const rows = [...latest.values()];
+    $("fundamentals-list").innerHTML = rows.map(row =>
+      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.metric_label) + '</strong><small>' + escapeHtml(row.period_end) + ' · ' + escapeHtml(row.source) + '</small></div><strong>' + formatValue(row.value, row.unit) + '</strong></div>'
+    ).join("");
+  }
+
+  function formatValue(value, unit) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return escapeHtml(value);
+    if (unit === "USD/shares") return number.toLocaleString("it-IT", { maximumFractionDigits: 3 }) + " USD/azione";
+    return new Intl.NumberFormat("it-IT", { notation: "compact", maximumFractionDigits: 2 }).format(number) + " USD";
   }
 
   function escapeHtml(value) {
