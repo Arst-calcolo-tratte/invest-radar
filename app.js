@@ -113,6 +113,23 @@
   });
 
   $("assets-list").addEventListener("click", async (event) => {
+    const b=event.target.closest("[data-generate-analysis]");if(!b)return;
+    b.disabled=true;b.textContent="Analisi…";
+    try{
+      const {data:{user}}=await client.auth.getUser();if(!user||user.email?.toLowerCase()!==ALLOWED_EMAIL)throw new Error("Utente non autorizzato.");
+      const id=b.dataset.generateAnalysis;
+      const rs=await Promise.all([client.from("assets").select("id,symbol,name,currency,asset_type").eq("id",id).single(),client.from("price_history").select("trade_date,close,currency,source,source_url").eq("asset_id",id).order("trade_date",{ascending:false}).limit(80),client.from("market_fundamentals").select("metric,metric_label,value,unit,period_end,source_url").eq("asset_id",id).order("period_end",{ascending:false}).limit(100)]);
+      for(const x of rs)if(x.error)throw new Error(x.error.message);
+      const asset=rs[0].data,prices=rs[1].data||[],facts=rs[2].data||[],ordered=[...prices].sort((a,b)=>a.trade_date.localeCompare(b.trade_date)),closes=ordered.map(x=>Number(x.close)).filter(Number.isFinite),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,last=ordered.at(-1),ma20=closes.length>=20?mean(closes.slice(-20)):null,ma50=closes.length>=50?mean(closes.slice(-50)):null,ret20=closes.length>=21?(closes.at(-1)/closes.at(-21)-1)*100:null;
+      const technical=["Sedute disponibili: "+closes.length,last?"Ultima chiusura: "+last.close+" "+(last.currency||asset.currency)+" ("+last.trade_date+"), fonte "+last.source:"Prezzo non disponibile",ma20===null?"Media mobile 20 sedute: dati insufficienti":"Media mobile 20 sedute: "+ma20.toFixed(4),ma50===null?"Media mobile 50 sedute: dati insufficienti":"Media mobile 50 sedute: "+ma50.toFixed(4),ret20===null?"Variazione 20 sedute: dati insufficienti":"Variazione 20 sedute: "+ret20.toFixed(2)+"%"];
+      const groups=new Map();for(const f of facts){if(!groups.has(f.metric))groups.set(f.metric,[]);groups.get(f.metric).push(f);}const fundamentals=[];for(const rows of groups.values()){rows.sort((a,b)=>b.period_end.localeCompare(a.period_end));const x=rows[0],p=rows[1],g=p&&Number(p.value)!==0?(Number(x.value)/Number(p.value)-1)*100:null;fundamentals.push(x.metric_label+": "+Number(x.value).toLocaleString("it-IT")+" "+x.unit+" ("+x.period_end+")"+(g===null?"":"; variazione periodo precedente "+g.toFixed(2)+"%"));}
+      const gaps=[];if(!prices.length)gaps.push("storico prezzi assente");if(!facts.length)gaps.push("fondamentali SEC assenti");if(closes.length<50)gaps.push("meno di 50 sedute");const sources=[...new Set([...prices,...facts].map(x=>x.source_url).filter(Boolean))].map(url=>({url}));
+      const payload={user_id:user.id,asset_id:asset.id,report_type:asset.asset_type==="etf"?"etf":"equity",verdict:"watch",title:"Scheda dati automatica — "+asset.symbol,executive_summary:"Scheda basata sui dati già presenti: "+prices.length+" prezzi e "+facts.length+" osservazioni fondamentali. "+(gaps.length?"Copertura incompleta: "+gaps.join("; ")+".":"Dati storici disponibili; servono ulteriori verifiche prima di una valutazione."),currency:last?.currency||asset.currency||"USD",current_price:last?Number(last.close):null,fundamentals:{notes:fundamentals.length?fundamentals.join("\n"):"Nessun dato SEC disponibile."},technicals:{notes:technical.join("\n")},risks:gaps,scenarios:{bull:"Non elaborato: mancano stime documentate.",base:"Non elaborato: mancano stime documentate.",bear:"Non elaborato: mancano stime documentate."},sources};
+      const saved=await client.from("research_reports").insert(payload);if(saved.error)throw new Error(saved.error.message);$("market-message").textContent="Scheda dati creata e salvata. Verdetto prudenziale: monitorare; non è una raccomandazione d'acquisto.";await loadDashboard(user);
+    }catch(e){$("market-message").textContent="Analisi non riuscita: "+(e.message||"errore");}finally{b.disabled=false;b.textContent="Analizza dati";}
+  });
+
+  $("assets-list").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-sync-asset], [data-sync-price]");
     if (!button) return;
     const assetId = button.dataset.syncAsset || button.dataset.syncPrice;
@@ -189,7 +206,7 @@
     $("report-count").textContent = reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
-      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + (a.notes ? ' · ' + escapeHtml(a.notes) : '') + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button></div></div>'
+      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + (a.notes ? ' · ' + escapeHtml(a.notes) : '') + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button><button class="mini-button" type="button" data-generate-analysis="' + escapeHtml(a.id) + '">Analizza dati</button></div></div>'
     ).join("") : "Nessuno strumento inserito.";
     const verdictLabels = { buy:"ACQUISTARE", wait:"ATTENDERE", hold:"MANTENERE", take_profit:"PRESA DI PROFITTO", avoid:"EVITARE", watch:"MONITORARE" };
     const riskLabels = { low:"Basso", medium:"Medio", high:"Alto", very_high:"Molto alto" };
