@@ -34,3 +34,6 @@ In Supabase, impostare l'URL del sito e aggiungere `https://arst-calcolo-tratte.
 
 ## Stato
 Base applicativa iniziale: autenticazione, dashboard, watchlist e lettura dei report salvati. Le integrazioni di quotazioni, news, analisi automatizzate e IPO saranno aggiunte solo con fonti verificate e chiavi conservate lato server.
+
+
+Ultimo aggiornamento: scaffold iniziale e deploy Pages automatico tramite Actions.
