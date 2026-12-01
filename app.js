@@ -421,6 +421,29 @@
     }catch(error){$("ipo-message").textContent="Eliminazione non riuscita: "+(error.message||"errore");}
   });
 
+  $("sync-ipo-filings").addEventListener("click",async()=>{
+    const button=$("sync-ipo-filings"),message=$("ipo-message");
+    button.disabled=true;button.textContent="Ricerca SEC…";message.textContent="";
+    try{
+      const {data,error}=await client.functions.invoke("sync-ipo-filings",{body:{}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      message.textContent="SEC: "+(data.new_or_updated??0)+" depositi S-1/F-1 acquisiti negli ultimi "+(data.days_checked??0)+" indici disponibili."+(data.failures?.length?" "+data.failures.join(" · "):"");
+      await loadIpoFilings();
+    }catch(error){message.textContent="Ricerca SEC non riuscita: "+(error.message||"errore");}
+    finally{button.disabled=false;button.textContent="Cerca depositi SEC";}
+  });
+
+  async function loadIpoFilings(){
+    const {data,error}=await client.from("ipo_filings")
+      .select("id,cik,company_name,form_type,filed_date,accession,filing_url,source")
+      .order("filed_date",{ascending:false}).limit(100);
+    if(error){$("ipo-filings-list").textContent="Depositi SEC non disponibili: "+error.message;return;}
+    $("ipo-filings-list").innerHTML=data?.length?data.map(row=>
+      '<article class="ipo-row"><div><strong>'+escapeHtml(row.company_name)+'</strong><small>'+escapeHtml(row.form_type)+' · '+escapeHtml(row.filed_date)+' · CIK '+escapeHtml(row.cik)+'</small><small>'+escapeHtml(row.accession)+' · '+escapeHtml(row.source)+'</small></div><a class="mini-button" href="'+escapeHtml(row.filing_url)+'" target="_blank" rel="noopener noreferrer">Apri prospetto</a></article>'
+    ).join(""):"Nessun deposito S-1/F-1 acquisito. Premi «Cerca depositi SEC» per controllare gli ultimi indici disponibili.";
+  }
+
   async function loadFundamentals() {
     const { data, error } = await client.from("market_fundamentals")
       .select("asset_id,metric,metric_label,value,unit,period_end,source,source_url,assets(symbol,currency)")
