@@ -481,11 +481,13 @@
     ).join("") : "Nessun indicatore FRED acquisito. Configura FRED_API_KEY e premi «Aggiorna FRED».";
   }
 
-  function formatValue(value, unit) {
+  function formatValue(value, unit, currency = "USD") {
     const number = Number(value);
     if (!Number.isFinite(number)) return escapeHtml(value);
-    if (unit === "USD/shares") return number.toLocaleString("it-IT", { maximumFractionDigits: 3 }) + " USD/azione";
-    return new Intl.NumberFormat("it-IT", { notation: "compact", maximumFractionDigits: 2 }).format(number) + " USD";
+    if (unit === "USD/shares" || unit === "EUR/shares") return number.toLocaleString("it-IT", { maximumFractionDigits: 3 }) + " " + unit.replace("/shares","") + "/azione";
+    if (unit === "%") return number.toLocaleString("it-IT", { maximumFractionDigits: 2 }) + "%";
+    const currencyCode = /^(USD|EUR|GBP|CHF|DKK|JPY|CAD|AUD|TWD)$/.test(unit || "") ? unit : currency;
+    return new Intl.NumberFormat("it-IT", { notation: "compact", maximumFractionDigits: 2 }).format(number) + " " + currencyCode;
   }
 
   function escapeHtml(value) {
