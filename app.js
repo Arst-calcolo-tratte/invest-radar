@@ -58,6 +58,60 @@
     await loadDashboard(user);
   });
 
+  $("research-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const { data: { user } } = await client.auth.getUser();
+    if (!user || user.email?.toLowerCase() !== ALLOWED_EMAIL) return;
+    const value = (id) => $(id).value.trim();
+    const num = (id) => value(id) === "" ? null : Number(value(id));
+    const risks = value("research-risks").split("\n").map(x => x.trim()).filter(Boolean);
+    const sources = value("research-sources").split("\n").map(url => url.trim()).filter(url => /^https?:\/\//i.test(url)).map(url => ({ url }));
+    const entryLow = num("research-entry-low"), entryHigh = num("research-entry-high");
+    if (entryLow !== null && entryHigh !== null && entryLow > entryHigh) {
+      $("research-message").textContent = "L'ingresso minimo non può superare quello massimo.";
+      return;
+    }
+    const button = $("research-save");
+    button.disabled = true;
+    button.textContent = "Salvataggio…";
+    $("research-message").textContent = "";
+    try {
+      const row = {
+        user_id: user.id,
+        asset_id: value("research-asset") || null,
+        report_type: value("research-type"),
+        verdict: value("research-verdict"),
+        current_price: num("research-price"),
+        entry_low: entryLow,
+        entry_high: entryHigh,
+        target_price: num("research-target"),
+        invalidation_price: num("research-invalidation"),
+        currency: value("research-currency") || "EUR",
+        risk_level: value("research-risk") || null,
+        horizon_months: num("research-horizon"),
+        title: value("research-title"),
+        executive_summary: value("research-summary") || null,
+        investment_thesis: value("research-thesis") || null,
+        risks,
+        fundamentals: { notes: value("research-fundamentals") },
+        technicals: { notes: value("research-technicals") },
+        scenarios: { bull: value("research-bull"), base: value("research-base"), bear: value("research-bear") },
+        sources
+      };
+      const { error } = await client.from("research_reports").insert(row);
+      if (error) throw error;
+      $("research-form").reset();
+      $("research-currency").value = "USD";
+      $("research-message").textContent = "Analisi salvata correttamente.";
+      await loadDashboard(user);
+    } catch (error) {
+      $("research-message").textContent = "Salvataggio non riuscito: " + (error.message || "errore");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Salva analisi";
+    }
+  });
+
   $("assets-list").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-sync-asset], [data-sync-price]");
     if (!button) return;
@@ -123,7 +177,7 @@
   async function loadDashboard(user) {
     const [assets, reports, ipos] = await Promise.all([
       client.from("assets").select("id,symbol,name,exchange,currency,asset_type,notes").order("created_at", { ascending: false }),
-      client.from("research_reports").select("id,title,verdict,researched_at").order("researched_at", { ascending: false }).limit(5),
+      client.from("research_reports").select("id,title,verdict,report_type,executive_summary,investment_thesis,current_price,entry_low,entry_high,target_price,invalidation_price,currency,risk_level,horizon_months,risks,fundamentals,technicals,scenarios,sources,researched_at,assets(symbol,name)").order("researched_at", { ascending: false }).limit(50),
       client.from("ipo_candidates").select("id", { count: "exact", head: true })
     ]);
     if (assets.error || reports.error || ipos.error) {
@@ -131,14 +185,28 @@
       return;
     }
     $("asset-count").textContent = assets.data.length;
+    $("research-asset").innerHTML = '<option value="">Analisi generale / mercato</option>' + assets.data.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.symbol + " — " + a.name) + '</option>').join("");
     $("report-count").textContent = reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
       '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + (a.notes ? ' · ' + escapeHtml(a.notes) : '') + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button></div></div>'
     ).join("") : "Nessuno strumento inserito.";
-    $("reports-list").innerHTML = reports.data.length ? reports.data.map(r =>
-      '<div class="report-row"><div><strong>' + escapeHtml(r.title) + '</strong><small>' + new Date(r.researched_at).toLocaleDateString("it-IT") + '</small></div><small>' + escapeHtml(r.verdict) + '</small></div>'
-    ).join("") : "Nessuna analisi ancora disponibile.";
+    const verdictLabels = { buy:"ACQUISTARE", wait:"ATTENDERE", hold:"MANTENERE", take_profit:"PRESA DI PROFITTO", avoid:"EVITARE", watch:"MONITORARE" };
+    const riskLabels = { low:"Basso", medium:"Medio", high:"Alto", very_high:"Molto alto" };
+    const fmt = (v, currency) => v == null ? "—" : Number(v).toLocaleString("it-IT", { maximumFractionDigits: 4 }) + " " + escapeHtml(currency || "");
+    const bulletList = (items) => Array.isArray(items) && items.length ? "<ul>" + items.map(x => "<li>" + escapeHtml(typeof x === "string" ? x : (x.url || JSON.stringify(x))) + "</li>").join("") + "</ul>" : "<p>Non specificato</p>";
+    $("reports-list").innerHTML = reports.data.length ? reports.data.map(r => {
+      const assetLabel = r.assets ? r.assets.symbol + " · " + r.assets.name : "Analisi generale";
+      return '<details class="report-card"><summary><div><strong>' + escapeHtml(r.title) + '</strong><small>' + escapeHtml(assetLabel) + ' · ' + new Date(r.researched_at).toLocaleDateString("it-IT") + '</small></div><span class="verdict verdict-' + escapeHtml(r.verdict) + '">' + escapeHtml(verdictLabels[r.verdict] || r.verdict) + '</span></summary><div class="report-detail">' +
+        (r.executive_summary ? '<p>' + escapeHtml(r.executive_summary) + '</p>' : '') +
+        '<div class="report-levels"><span>Prezzo<strong>' + fmt(r.current_price, r.currency) + '</strong></span><span>Ingresso<strong>' + fmt(r.entry_low, r.currency) + ' – ' + fmt(r.entry_high, r.currency) + '</strong></span><span>Target<strong>' + fmt(r.target_price, r.currency) + '</strong></span><span>Invalidazione<strong>' + fmt(r.invalidation_price, r.currency) + '</strong></span></div>' +
+        (r.investment_thesis ? '<h4>Tesi</h4><p>' + escapeHtml(r.investment_thesis) + '</p>' : '') +
+        '<h4>Rischi</h4>' + bulletList(r.risks) +
+        '<h4>Fondamentali</h4><p>' + escapeHtml(r.fundamentals?.notes || "Non specificato") + '</p><h4>Analisi tecnica</h4><p>' + escapeHtml(r.technicals?.notes || "Non specificato") + '</p>' +
+        '<h4>Scenari</h4><div class="scenario-grid"><p><b>Rialzista</b><br>' + escapeHtml(r.scenarios?.bull || "—") + '</p><p><b>Centrale</b><br>' + escapeHtml(r.scenarios?.base || "—") + '</p><p><b>Ribassista</b><br>' + escapeHtml(r.scenarios?.bear || "—") + '</p></div>' +
+        '<p class="hint">Rischio: ' + escapeHtml(riskLabels[r.risk_level] || "Non specificato") + ' · Orizzonte: ' + escapeHtml(r.horizon_months || "—") + ' mesi</p>' +
+        (Array.isArray(r.sources) && r.sources.length ? '<h4>Fonti</h4>' + bulletList(r.sources) : '') + '</div></details>';
+    }).join("") : "Nessuna analisi ancora disponibile.";
     $("user-email").textContent = user.email || "";
     await loadFundamentals();
     await loadPriceHistory();
