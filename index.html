@@ -1,85 +1,40 @@
 <!doctype html>
 <html lang="it">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="Invest Radar — monitoraggio personale di mercati, titoli e IPO.">
-  <title>Invest Radar</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
-  <script defer src="./app.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102a43"><meta name="description" content="Invest Radar — monitoraggio personale di mercati, titoli e IPO.">
+<title>Invest Radar</title><link rel="stylesheet" href="./styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script><script defer src="./app.js"></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <a class="brand" href="./"><span class="brand-mark">IR</span><span>Invest Radar<small>PERSONAL MARKET INTELLIGENCE</small></span></a>
-      <span class="status" id="connection-status">Connessione in corso…</span>
-    </header>
-
-    <section id="auth-view" class="auth-wrap">
-      <div class="intro">
-        <p class="eyebrow">IL TUO CENTRO DI CONTROLLO</p>
-        <h1>Investi con metodo.<br><span>Decidi con i dati.</span></h1>
-        <p class="muted">Analisi di mercato, opportunità azionarie e IPO. Nessun ordine automatico: ogni decisione resta tua.</p>
-      </div>
-      <form id="auth-form" class="panel auth-panel">
-        <h2 id="auth-title">Accedi</h2>
-        <label>Email<input id="email" type="email" autocomplete="email" value="mariolik@hotmail.it" required></label>
-        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
-        <button class="primary" id="auth-submit" type="submit">Accedi</button>
-        <button class="text-button" id="toggle-auth" type="button">Primo accesso? Crea il tuo account</button>
-        <p class="hint">La registrazione è consentita esclusivamente all'indirizzo autorizzato.</p>
-        <p class="message" id="auth-message" role="status"></p>
-      </form>
-    </section>
-
-    <section id="app-view" hidden>
-      <div class="welcome-row">
-        <div><p class="eyebrow">PANORAMICA PERSONALE</p><h1>Dashboard</h1><p class="muted" id="user-email"></p></div>
-        <button class="secondary" id="logout">Esci</button>
-      </div>
-      <div class="notice"><strong>Modalità ricerca.</strong> I prezzi e le analisi saranno mostrati solo quando collegati a fonti verificabili. Nessun dato di mercato simulato.</div>
-      <div class="metrics">
-        <article class="metric"><span>Strumenti monitorati</span><strong id="asset-count">—</strong><small>Watchlist personale</small></article>
-        <article class="metric"><span>Analisi salvate</span><strong id="report-count">—</strong><small>Report e valutazioni</small></article>
-        <article class="metric"><span>IPO monitorate</span><strong id="ipo-count">—</strong><small>Nuove quotazioni</small></article>
-      </div>
-      <section class="panel market-panel">
-        <p class="eyebrow">DATI SOCIETARI VERIFICATI</p>
-        <div class="section-head"><div><h2>Fondamentali SEC EDGAR</h2><p class="muted">Ricavi, utile, attivo, passività, flussi di cassa ed EPS da documenti ufficiali USA.</p></div></div>
-        <p class="hint">Dati societari annuali, non quotazioni in tempo reale. Copertura iniziale limitata alle società presenti negli archivi SEC; ETF e titoli non statunitensi richiedono altre fonti.</p>
-        <p id="market-message" class="message" role="status">Aggiungi un titolo USA alla watchlist e seleziona «Aggiorna SEC».</p>
-        <div id="fundamentals-list" class="empty">Nessun dato ancora acquisito.</div>
-        <div class="section-head"><div><h2>Storico prezzi giornalieri</h2><p class="muted">Ultime sedute disponibili dalla fonte selezionata.</p></div></div>
-        <div id="price-history-list" class="empty">Nessuno storico ancora disponibile.</div>
-      </section>
-      <section class="panel market-panel">
-        <p class="eyebrow">DATI MACROECONOMICI</p>
-        <div class="section-head"><div><h2>Cambi di riferimento BCE</h2><p class="muted">Valore di una unità di euro nelle principali valute estere.</p></div><button id="sync-ecb" class="mini-button" type="button">Aggiorna cambi BCE</button></div>
-        <p id="ecb-message" class="message" role="status"></p>
-        <div id="ecb-list" class="empty">Nessun dato BCE ancora acquisito.</div>
-        <div class="section-head"><div><h2>Indicatori macro USA – FRED</h2><p class="muted">Inflazione, occupazione, tassi, PIL e volatilità.</p></div><button id="sync-fred" class="mini-button" type="button">Aggiorna FRED</button></div>
-        <p id="fred-message" class="message" role="status"></p>
-        <div id="fred-list" class="empty">Per attivare FRED serve una chiave gratuita da inserire nei Secrets Supabase.</div>
-      </section>
-      <div class="content-grid">
-        <section class="panel">
-          <div class="section-head"><div><p class="eyebrow">WATCHLIST</p><h2>I tuoi strumenti</h2></div></div>
-          <form id="asset-form" class="inline-form">
-            <input id="asset-symbol" placeholder="Ticker (es. GOOGL)" maxlength="24" required>
-            <input id="asset-name" placeholder="Nome società / ETF" maxlength="120" required>
-            <button class="primary" type="submit">Aggiungi</button>
-          </form>
-          <div id="assets-list" class="empty">Nessuno strumento inserito.</div>
-        </section>
-        <section class="panel">
-          <p class="eyebrow">ULTIME VALUTAZIONI</p><h2>Analisi salvate</h2>
-          <div id="reports-list" class="empty">Nessuna analisi ancora disponibile.</div>
-        </section>
-      </div>
-      <footer class="footer">Invest Radar · Informazioni a scopo informativo · Verifica sempre le fonti prima di investire.</footer>
-    </section>
-  </main>
-</body>
-</html>
+<main class="shell">
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark">IR</span><span>Invest Radar<small>WEALTH & MARKET MONITOR</small></span></a><div class="topbar-right"><span class="status" id="connection-status">Connessione in corso…</span><button class="secondary" id="logout" hidden>Esci</button></div></header>
+<section id="auth-view" class="auth-wrap">
+<div class="intro"><p class="eyebrow">INVEST RADAR · AREA PERSONALE</p><h1>Il mercato,<br><span>sotto controllo.</span></h1><p class="muted">Una cabina di regia per monitorare titoli, fondamentali, indicatori macroeconomici e nuove opportunità di investimento.</p><div class="auth-points"><span>✓ Dati da fonti verificabili</span><span>✓ Watchlist personale</span><span>✓ Nessun ordine automatico</span></div></div>
+<form id="auth-form" class="panel auth-panel"><p class="eyebrow">ACCESSO RISERVATO</p><h2 id="auth-title">Bentornato</h2><label>Email<input id="email" type="email" autocomplete="email" value="mariolik@hotmail.it" required></label><label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="primary" id="auth-submit" type="submit">Accedi</button><button class="text-button" id="toggle-auth" type="button">Primo accesso? Crea il tuo account</button><p class="hint">La registrazione è consentita esclusivamente all'indirizzo email autorizzato.</p><p class="message" id="auth-message" role="status"></p></form>
+</section>
+<section id="app-view" hidden>
+<div class="app-layout">
+<aside class="sidebar"><div class="sidebar-label">WORKSPACE</div><a class="nav-link active" href="#overview">▦ <span>Panoramica</span></a><a class="nav-link" href="#watchlist">◎ <span>Watchlist</span></a><a class="nav-link" href="#fundamentals">▤ <span>Fondamentali</span></a><a class="nav-link" href="#macro">⌁ <span>Mercati & macro</span></a><a class="nav-link" href="#reports">◷ <span>Analisi salvate</span></a><div class="sidebar-bottom"><span class="live-dot"></span> Area privata<br><small id="user-email"></small><button class="secondary sidebar-logout" id="sidebar-logout" type="button">Esci dall'account</button></div></aside>
+<div class="dashboard">
+<div class="page-heading" id="overview"><div><p class="eyebrow">PANORAMICA PERSONALE</p><h1>Dashboard</h1><p class="muted">Riepilogo del tuo radar finanziario</p></div><div class="market-state"><span class="live-dot"></span> Monitoraggio attivo</div></div>
+<div class="notice"><strong>Modalità ricerca.</strong> Vengono mostrati esclusivamente dati acquisiti da fonti verificabili. Nessuna quotazione o performance simulata.</div>
+<div class="metrics">
+<article class="metric"><div class="metric-top"><span>STRUMENTI MONITORATI</span><b>01</b></div><strong id="asset-count">—</strong><small>Watchlist personale</small></article>
+<article class="metric"><div class="metric-top"><span>ANALISI SALVATE</span><b>02</b></div><strong id="report-count">—</strong><small>Report e valutazioni</small></article>
+<article class="metric"><div class="metric-top"><span>IPO MONITORATE</span><b>03</b></div><strong id="ipo-count">—</strong><small>Nuove quotazioni</small></article>
+</div>
+<section class="panel watch-panel" id="watchlist"><div class="section-head"><div><p class="eyebrow">I TUOI INVESTIMENTI</p><h2>Watchlist</h2><p class="muted">Titoli selezionati e strumenti sotto osservazione</p></div><span class="panel-tag">PORTAFOGLIO DI OSSERVAZIONE</span></div><form id="asset-form" class="inline-form"><input id="asset-symbol" placeholder="Ticker (es. GOOGL)" maxlength="24" required><input id="asset-name" placeholder="Nome società / ETF" maxlength="120" required><button class="primary" type="submit">+ Aggiungi strumento</button></form><div class="table-heading"><span>STRUMENTO</span><span>VALUTA / AZIONI</span></div><div id="assets-list" class="empty">Nessuno strumento inserito.</div></section>
+<div class="data-grid">
+<section class="panel" id="fundamentals"><div class="section-head"><div><p class="eyebrow">ANALISI AZIENDALE</p><h2>Fondamentali SEC EDGAR</h2><p class="muted">Bilanci e dati societari ufficiali USA</p></div><span class="source-tag">SEC</span></div><p class="hint">Ricavi, utile, attivo, passività, flussi di cassa ed EPS. Dati annuali, non quotazioni in tempo reale; copertura iniziale limitata alle società presenti negli archivi SEC.</p><p id="market-message" class="message" role="status">Seleziona «Aggiorna SEC» dalla watchlist.</p><div id="fundamentals-list" class="empty">Nessun dato ancora acquisito.</div><div class="subsection"><h3>Storico prezzi giornalieri</h3><p class="muted">Ultime sedute disponibili dalla fonte selezionata</p><div id="price-history-list" class="empty">Nessuno storico ancora disponibile.</div></div></section>
+<section class="panel macro-panel" id="macro"><div class="section-head"><div><p class="eyebrow">SCENARIO ECONOMICO</p><h2>Mercati & macro</h2><p class="muted">Indicatori e cambi di riferimento</p></div></div><div class="subsection"><div class="subhead"><h3>Cambi BCE</h3><button id="sync-ecb" class="mini-button" type="button">Aggiorna</button></div><p class="muted">Valore di una unità di euro nelle principali valute</p><p id="ecb-message" class="message" role="status"></p><div id="ecb-list" class="empty">Nessun dato BCE ancora acquisito.</div></div><div class="subsection"><div class="subhead"><h3>Indicatori USA · FRED</h3><button id="sync-fred" class="mini-button" type="button">Aggiorna</button></div><p class="muted">Inflazione, occupazione, tassi, PIL e volatilità</p><p id="fred-message" class="message" role="status"></p><div id="fred-list" class="empty">Per attivare FRED serve una chiave gratuita nei Secrets Supabase.</div></div></section>
+</div>
+<section class="panel reports-panel" id="reports"><div class="section-head"><div><p class="eyebrow">RICERCA E DECISIONI</p><h2>Ultime analisi salvate</h2></div></div><div id="reports-list" class="empty">Nessuna analisi ancora disponibile.</div></section>
+<footer class="footer">Invest Radar · Informazioni a scopo informativo · Verifica sempre le fonti prima di investire.</footer>
+</div></div>
+</section>
+</main>
+<script>
+document.addEventListener("click",e=>{if(e.target.id==="sidebar-logout"){document.getElementById("logout").click();}});
+</script>
+</body></html>
