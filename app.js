@@ -59,24 +59,46 @@
   });
 
   $("assets-list").addEventListener("click", async (event) => {
-    const button = event.target.closest("[data-sync-asset]");
+    const button = event.target.closest("[data-sync-asset], [data-sync-price]");
     if (!button) return;
-    const assetId = button.dataset.syncAsset;
+    const assetId = button.dataset.syncAsset || button.dataset.syncPrice;
+    const isPrice = Boolean(button.dataset.syncPrice);
     button.disabled = true;
     button.textContent = "Aggiornamento…";
     try {
-      const { data, error } = await client.functions.invoke("sync-fundamentals", { body: { asset_id: assetId } });
+      const { data, error } = isPrice
+        ? await client.functions.invoke("market-data", { body: { action: "price", asset_id: assetId } })
+        : await client.functions.invoke("sync-fundamentals", { body: { asset_id: assetId } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      $("market-message").textContent = data.message || (data.status === "success"
-        ? "Aggiornati " + data.saved + " dati societari da SEC EDGAR per " + data.company + "."
+      $("market-message").textContent = data.message || data.error || (data.status === "success"
+        ? (isPrice ? "Storico prezzi aggiornato: " + data.rows_saved + " sedute." : "Aggiornati " + data.saved + " dati societari da SEC EDGAR.")
         : "Nessun dato aggiornato: " + (data.message || data.status || "risposta non disponibile") + ".");
       await loadFundamentals();
+      await loadPriceHistory();
     } catch (error) {
       $("market-message").textContent = "Aggiornamento non riuscito: " + (error.message || "errore di connessione");
     } finally {
       button.disabled = false;
-      button.textContent = "Aggiorna SEC";
+      button.textContent = isPrice ? "Aggiorna prezzi" : "Aggiorna SEC";
+    }
+  });
+
+  $("sync-ecb").addEventListener("click", async () => {
+    const button = $("sync-ecb");
+    button.disabled = true;
+    button.textContent = "Aggiornamento…";
+    try {
+      const { data, error } = await client.functions.invoke("market-data", { body: { action: "ecb" } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      $("ecb-message").textContent = "Aggiornati " + data.series + " cambi di riferimento dalla BCE.";
+      await loadEcb();
+    } catch (error) {
+      $("ecb-message").textContent = "Errore BCE: " + (error.message || "connessione non riuscita");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Aggiorna cambi BCE";
     }
   });
 
@@ -94,13 +116,15 @@
     $("report-count").textContent = reports.data.length;
     $("ipo-count").textContent = ipos.count ?? 0;
     $("assets-list").innerHTML = assets.data.length ? assets.data.map(a =>
-      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button></div></div>'
+      '<div class="asset-row"><div><strong>' + escapeHtml(a.symbol) + '</strong><small>' + escapeHtml(a.name) + '</small></div><div class="asset-actions"><small>' + escapeHtml(a.currency || "—") + '</small><button class="mini-button" type="button" data-sync-asset="' + escapeHtml(a.id) + '">Aggiorna SEC</button><button class="mini-button" type="button" data-sync-price="' + escapeHtml(a.id) + '">Aggiorna prezzi</button></div></div>'
     ).join("") : "Nessuno strumento inserito.";
     $("reports-list").innerHTML = reports.data.length ? reports.data.map(r =>
       '<div class="report-row"><div><strong>' + escapeHtml(r.title) + '</strong><small>' + new Date(r.researched_at).toLocaleDateString("it-IT") + '</small></div><small>' + escapeHtml(r.verdict) + '</small></div>'
     ).join("") : "Nessuna analisi ancora disponibile.";
     $("user-email").textContent = user.email || "";
     await loadFundamentals();
+    await loadPriceHistory();
+    await loadEcb();
   }
 
   async function loadFundamentals() {
@@ -124,6 +148,30 @@
     $("fundamentals-list").innerHTML = rows.map(row =>
       '<div class="fundamental-row"><div><strong>' + escapeHtml(row.metric_label) + '</strong><small>' + escapeHtml(row.period_end) + ' · ' + escapeHtml(row.source) + '</small></div><strong>' + formatValue(row.value, row.unit) + '</strong></div>'
     ).join("");
+  }
+
+  async function loadPriceHistory() {
+    const { data, error } = await client.from("price_history")
+      .select("asset_id,trade_date,close,volume,currency,source")
+      .order("trade_date", { ascending: false }).limit(80);
+    if (error) { $("price-history-list").textContent = "Storico non disponibile: " + error.message; return; }
+    if (!data?.length) { $("price-history-list").textContent = "Nessuno storico ancora disponibile. Inserisci ALPHA_VANTAGE_API_KEY nei Secrets Supabase e aggiorna i prezzi."; return; }
+    $("price-history-list").innerHTML = data.slice(0,30).map(row =>
+      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.trade_date) + '</strong><small>' + escapeHtml(row.source) + '</small></div><strong>' + Number(row.close).toLocaleString("it-IT",{maximumFractionDigits:4}) + ' ' + escapeHtml(row.currency) + '</strong></div>'
+    ).join("");
+  }
+
+  async function loadEcb() {
+    const { data, error } = await client.from("macro_observations")
+      .select("series,label,observation_date,value,unit,source")
+      .order("observation_date", { ascending: false }).limit(100);
+    if (error) { $("ecb-list").textContent = "Dati BCE non disponibili: " + error.message; return; }
+    const latest = new Map();
+    for (const row of data || []) if (!latest.has(row.series)) latest.set(row.series,row);
+    const rows=[...latest.values()];
+    $("ecb-list").innerHTML = rows.length ? rows.map(row =>
+      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.label) + '</strong><small>' + escapeHtml(row.observation_date) + '</small></div><strong>' + Number(row.value).toLocaleString("it-IT",{maximumFractionDigits:4}) + '</strong></div>'
+    ).join("") : "Nessun cambio BCE acquisito. Premi «Aggiorna cambi BCE».";
   }
 
   function formatValue(value, unit) {
