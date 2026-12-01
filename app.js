@@ -374,7 +374,7 @@
       const value=id=>$(id).value.trim();
       const valuation=value("ipo-valuation")===""?null:Number(value("ipo-valuation"));
       if(valuation!==null && (!Number.isFinite(valuation)||valuation<0)) throw new Error("Valutazione non valida.");
-      const sources=value("ipo-sources").split("\\n").map(x=>x.trim()).filter(x=>/^https?:\\/\\//i.test(x)).map(url=>({url}));
+      const sources=value("ipo-sources").split("\n").map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x)).map(url=>({url}));
       const row={
         user_id:user.id,company_name:value("ipo-company"),ticker:value("ipo-ticker")||null,
         exchange:value("ipo-exchange")||null,expected_listing_date:value("ipo-date")||null,
@@ -401,7 +401,7 @@
     $("ipo-list").innerHTML=data?.length?data.map(item=>{
       const date=item.expected_listing_date?new Date(item.expected_listing_date+"T00:00:00").toLocaleDateString("it-IT"):"Data non comunicata";
       const valuation=item.expected_valuation==null?"Valutazione n.d.":Number(item.expected_valuation).toLocaleString("it-IT")+" "+(item.currency||"");
-      const links=Array.isArray(item.sources)?item.sources.filter(x=>x?.url&&/^https?:\\/\\//i.test(x.url)).map(x=>'<a href="'+escapeHtml(x.url)+'" target="_blank" rel="noopener noreferrer">Fonte</a>').join(" · "):"";
+      const links=Array.isArray(item.sources)?item.sources.filter(x=>x?.url&&/^https?:\/\//i.test(x.url)).map(x=>'<a href="'+escapeHtml(x.url)+'" target="_blank" rel="noopener noreferrer">Fonte</a>').join(" · "):"";
       return '<article class="ipo-row"><div><strong>'+escapeHtml(item.company_name)+'</strong><small>'+escapeHtml([item.ticker,item.exchange,date].filter(Boolean).join(" · "))+'</small><small>'+escapeHtml(valuation)+' · '+escapeHtml(labels[item.status]||item.status)+'</small>'+(item.investment_thesis?'<p>'+escapeHtml(item.investment_thesis)+'</p>':"")+(links?'<small>'+links+'</small>':"")+'</div><button class="mini-button" type="button" data-delete-ipo="'+escapeHtml(item.id)+'">Elimina</button></article>';
     }).join(""):"Nessuna IPO nell'archivio. Aggiungi le società che vuoi seguire e allega sempre una fonte.";
   }
