@@ -187,3 +187,82 @@ button:active{transform:translateY(1px)}
 @media(max-width:640px){.asset-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-actions>small{grid-column:1/-1}}
 
 .watch-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.watch-tools #sync-watchlist{font-size:11px;padding:8px 11px}@media(max-width:640px){.watch-tools{width:100%;justify-content:stretch}.watch-tools #sync-watchlist{flex:1}.watch-tools .panel-tag{display:none}}
+
+
+/* Compact workspace redesign: five rows in view, remaining content scrolls inside */
+.dashboard{max-width:100%;min-width:0}
+.shell{max-width:1420px}
+.app-layout{grid-template-columns:184px minmax(0,1fr);gap:16px}
+.sidebar{padding:14px 10px}
+.nav-link{padding:9px 10px;font-size:12px}
+.page-heading{margin:5px 0 12px}
+.page-heading h1{font-size:27px}
+.notice{padding:10px 13px;margin:12px 0;font-size:12px}
+.metrics{gap:9px;margin:11px 0 14px}
+.metric{padding:12px 14px}
+.metric strong{font-size:25px;margin:6px 0 2px}
+.panel{padding:16px;border-radius:10px}
+.panel h2{font-size:17px}
+.section-head{margin-bottom:10px}
+.section-head p{font-size:11px}
+.watch-panel{margin-bottom:12px}
+.table-heading{padding:11px 0 5px}
+.asset-row{padding:9px 0;gap:8px}
+.asset-row strong{font-size:13px}
+.asset-row small{font-size:11px}
+.asset-actions{gap:5px}
+.mini-button{padding:6px 8px;font-size:10px}
+.data-grid{gap:12px}
+.subsection{margin-top:13px;padding-top:12px}
+.subsection h3,.subhead h3{font-size:13px}
+.subsection>.muted,.subsection p.muted{font-size:10px}
+#assets-list,#fundamentals-list,#price-history-list,#ecb-list,#fred-list,#reports-list{
+  max-height:310px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#b9c8c1 #f1f4f3;
+  padding-right:7px;
+}
+#assets-list{max-height:350px}
+#reports-list{max-height:370px}
+#assets-list::-webkit-scrollbar,#fundamentals-list::-webkit-scrollbar,#price-history-list::-webkit-scrollbar,#ecb-list::-webkit-scrollbar,#fred-list::-webkit-scrollbar,#reports-list::-webkit-scrollbar{width:6px}
+#assets-list::-webkit-scrollbar-thumb,#fundamentals-list::-webkit-scrollbar-thumb,#price-history-list::-webkit-scrollbar-thumb,#ecb-list::-webkit-scrollbar-thumb,#fred-list::-webkit-scrollbar-thumb,#reports-list::-webkit-scrollbar-thumb{background:#bdcbc5;border-radius:8px}
+.fundamental-row{padding:8px 0;gap:8px}
+.fundamental-row small{font-size:10px}
+.fundamental-row>strong{font-size:12px}
+.reports-panel{margin-top:12px}
+.archive-heading{margin-top:13px;padding-top:12px}
+.report-card{padding:9px 0}
+.report-card summary strong{font-size:12px}
+.report-detail{font-size:12px;padding:9px 0 2px}
+.report-detail h4{margin:10px 0 3px}
+.report-levels span{padding:7px;font-size:9px}
+.report-levels strong{font-size:11px}
+.research-editor{border:1px solid var(--line);border-radius:8px;background:#f8fafb;margin:10px 0 0}
+.research-editor>summary{cursor:pointer;list-style:none;padding:10px 12px;color:var(--accent);font-size:12px;font-weight:750}
+.research-editor>summary::-webkit-details-marker{display:none}
+.research-editor[open]>summary{border-bottom:1px solid var(--line)}
+.research-form{padding:10px 12px;border-top:0}
+.research-form label{margin:8px 0;font-size:11px}
+.research-form input,.research-form select,.research-form textarea{padding:8px 9px;font-size:12px}
+.research-grid{gap:0 10px}
+@media(max-width:900px){
+ .app-layout{grid-template-columns:1fr;gap:10px}
+ .sidebar{padding:6px}
+ .data-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+ .shell{padding:0 10px 24px}
+ .topbar{margin-left:-10px;margin-right:-10px;padding:10px}
+ .panel{padding:12px}
+ .metrics{gap:7px;margin:9px 0 11px}
+ .metric{padding:10px}
+ .metric strong{font-size:22px}
+ .data-grid{grid-template-columns:1fr}
+ .asset-row{padding:8px 0}
+ .asset-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #assets-list{max-height:420px}
+ #fundamentals-list,#price-history-list,#ecb-list,#fred-list{max-height:260px}
+ #reports-list{max-height:340px}
+ .report-levels{grid-template-columns:1fr 1fr}
+ .research-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:430px){.research-grid{grid-template-columns:1fr}}
