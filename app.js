@@ -24,7 +24,7 @@
     try {
       if (email !== ALLOWED_EMAIL) throw new Error("Questo indirizzo email non è autorizzato.");
       const result = isSignup
-        ? await client.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+        ? await client.auth.signUp({ email, password, options: { emailRedirectTo: window.location.href } })
         : await client.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
       if (isSignup && !result.data.session) {
