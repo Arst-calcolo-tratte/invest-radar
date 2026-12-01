@@ -266,3 +266,8 @@ button:active{transform:translateY(1px)}
  .research-grid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:430px){.research-grid{grid-template-columns:1fr}}
+
+/* Keep approximately five compact records visible in each data window */
+#fundamentals-list,#price-history-list,#ecb-list,#fred-list{max-height:250px}
+#reports-list{max-height:350px}
+@media(max-width:640px){#fundamentals-list,#price-history-list,#ecb-list,#fred-list{max-height:250px}#reports-list{max-height:330px}}
