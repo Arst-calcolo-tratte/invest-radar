@@ -84,6 +84,24 @@
     }
   });
 
+  $("sync-fred").addEventListener("click", async () => {
+    const button = $("sync-fred");
+    button.disabled = true;
+    button.textContent = "Aggiornamento…";
+    try {
+      const { data, error } = await client.functions.invoke("market-data", { body: { action: "macro" } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      $("fred-message").textContent = data.status === "success" ? "Aggiornate " + data.observations + " osservazioni macro da FRED." : data.message || data.status;
+      await loadFred();
+    } catch (error) {
+      $("fred-message").textContent = "Errore FRED: " + (error.message || "connessione non riuscita");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Aggiorna FRED";
+    }
+  });
+
   $("sync-ecb").addEventListener("click", async () => {
     const button = $("sync-ecb");
     button.disabled = true;
@@ -125,6 +143,7 @@
     await loadFundamentals();
     await loadPriceHistory();
     await loadEcb();
+    await loadFred();
   }
 
   async function loadFundamentals() {
@@ -163,7 +182,7 @@
 
   async function loadEcb() {
     const { data, error } = await client.from("macro_observations")
-      .select("series,label,observation_date,value,unit,source")
+      .select("series,label,observation_date,value,unit,source").like("series","EXR.%")
       .order("observation_date", { ascending: false }).limit(100);
     if (error) { $("ecb-list").textContent = "Dati BCE non disponibili: " + error.message; return; }
     const latest = new Map();
@@ -172,6 +191,19 @@
     $("ecb-list").innerHTML = rows.length ? rows.map(row =>
       '<div class="fundamental-row"><div><strong>' + escapeHtml(row.label) + '</strong><small>' + escapeHtml(row.observation_date) + '</small></div><strong>' + Number(row.value).toLocaleString("it-IT",{maximumFractionDigits:4}) + '</strong></div>'
     ).join("") : "Nessun cambio BCE acquisito. Premi «Aggiorna cambi BCE».";
+  }
+
+  async function loadFred() {
+    const { data, error } = await client.from("macro_observations")
+      .select("series,label,observation_date,value,unit,source")
+      .like("series","FRED:%").order("observation_date", { ascending: false }).limit(100);
+    if (error) { $("fred-list").textContent = "Dati FRED non disponibili: " + error.message; return; }
+    const latest = new Map();
+    for (const row of data || []) if (!latest.has(row.series)) latest.set(row.series,row);
+    const rows=[...latest.values()];
+    $("fred-list").innerHTML = rows.length ? rows.map(row =>
+      '<div class="fundamental-row"><div><strong>' + escapeHtml(row.label) + '</strong><small>' + escapeHtml(row.observation_date) + ' · ' + escapeHtml(row.source) + '</small></div><strong>' + Number(row.value).toLocaleString("it-IT",{maximumFractionDigits:3}) + ' ' + escapeHtml(row.unit) + '</strong></div>'
+    ).join("") : "Nessun indicatore FRED acquisito. Configura FRED_API_KEY e premi «Aggiorna FRED».";
   }
 
   function formatValue(value, unit) {
