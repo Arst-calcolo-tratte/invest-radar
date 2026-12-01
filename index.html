@@ -30,7 +30,7 @@
 <section class="panel macro-panel" id="macro"><div class="section-head"><div><p class="eyebrow">SCENARIO ECONOMICO</p><h2>Mercati & macro</h2><p class="muted">Indicatori e cambi di riferimento</p></div></div><div class="subsection"><div class="subhead"><h3>Cambi BCE</h3><button id="sync-ecb" class="mini-button" type="button">Aggiorna</button></div><p class="muted">Valore di una unità di euro nelle principali valute</p><p id="ecb-message" class="message" role="status"></p><div id="ecb-list" class="empty">Nessun dato BCE ancora acquisito.</div></div><div class="subsection"><div class="subhead"><h3>Indicatori USA · FRED</h3><button id="sync-fred" class="mini-button" type="button">Aggiorna</button></div><p class="muted">Inflazione, occupazione, tassi, PIL e volatilità</p><p id="fred-message" class="message" role="status"></p><div id="fred-list" class="empty">Per attivare FRED serve una chiave gratuita nei Secrets Supabase.</div></div></section>
 </div>
 <section class="panel reports-panel" id="reports"><div class="section-head"><div><p class="eyebrow">RICERCA E DECISIONI</p><h2>Archivio analisi</h2><p class="muted">Valutazioni, scenari e livelli operativi salvati</p></div></div>
-<form id="research-form" class="research-form">
+<details class="research-editor"><summary>＋ Nuova analisi · apri il modulo</summary><form id="research-form" class="research-form">
 <div class="research-grid">
 <label>Titolo analisi<input id="research-title" maxlength="160" placeholder="Es. Alphabet — valutazione fondamentale" required></label>
 <label>Strumento<select id="research-asset"><option value="">Analisi generale / mercato</option></select></label>
@@ -58,7 +58,7 @@
 </div>
 <p class="hint">Inserisci solo dati verificati e indica le fonti. Il salvataggio archivia le tue valutazioni: non genera automaticamente una raccomandazione.</p>
 <div class="research-actions"><button class="primary" type="submit" id="research-save">Salva analisi</button><p class="message" id="research-message" role="status"></p></div>
-</form>
+</form></details>
 <div class="archive-heading"><h3>Analisi salvate</h3><span class="source-tag">ARCHIVIO PERSONALE</span></div>
 <div id="reports-list" class="empty">Nessuna analisi ancora disponibile.</div></section>
 <footer class="footer">Invest Radar · Informazioni a scopo informativo · Verifica sempre le fonti prima di investire.</footer>
