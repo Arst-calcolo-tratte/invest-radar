@@ -112,6 +112,41 @@
     }
   });
 
+  $("sync-watchlist").addEventListener("click", async () => {
+    const button=$("sync-watchlist"), status=$("market-message");
+    button.disabled=true; const original=button.textContent; button.textContent="Aggiornamento in corso…";
+    try {
+      const {data:{user}}=await client.auth.getUser();
+      if(!user || user.email?.toLowerCase()!==ALLOWED_EMAIL) throw new Error("Utente non autorizzato.");
+      const {data:assets,error}=await client.from("assets").select("id,symbol,name,asset_type").eq("user_id",user.id).order("symbol");
+      if(error) throw error;
+      let pricesOk=0, pricesFail=0, secOk=0, secSkip=0, secFail=0;
+      const issues=[];
+      for(let i=0;i<assets.length;i++){
+        const a=assets[i]; status.textContent="Prezzi "+(i+1)+"/"+assets.length+": "+a.symbol;
+        try{
+          const r=await client.functions.invoke("market-data",{body:{action:"price",asset_id:a.id}});
+          if(r.error || r.data?.error || r.data?.status!=="success") throw new Error(r.data?.error || r.error?.message || r.data?.status || "risposta non valida");
+          pricesOk++;
+        }catch(e){pricesFail++;issues.push(a.symbol+" prezzi: "+(e.message||"errore"));}
+        await new Promise(resolve=>setTimeout(resolve,700));
+      }
+      for(let i=0;i<assets.length;i++){
+        const a=assets[i]; status.textContent="Fondamentali "+(i+1)+"/"+assets.length+": "+a.symbol;
+        try{
+          const r=await client.functions.invoke("sync-fundamentals",{body:{asset_id:a.id}});
+          if(r.error || r.data?.error) throw new Error(r.data?.error || r.error?.message || "errore");
+          if(r.data?.status==="success") secOk++;
+          else {secSkip++;if(r.data?.message)issues.push(a.symbol+" fondamentali: "+r.data.message);}
+        }catch(e){secFail++;issues.push(a.symbol+" fondamentali: "+(e.message||"errore"));}
+        await new Promise(resolve=>setTimeout(resolve,350));
+      }
+      await loadDashboard(user);
+      status.textContent="Completato: prezzi "+pricesOk+"/"+assets.length+" (errori "+pricesFail+"); fondamentali SEC "+secOk+" (non coperti/non disponibili "+secSkip+", errori "+secFail+"). "+(issues.length?issues.slice(0,5).join(" | "):"Nessuna anomalia segnalata.")+(issues.length>5?" …":"");
+    }catch(e){status.textContent="Aggiornamento interrotto: "+(e.message||"errore");}
+    finally{button.disabled=false;button.textContent=original;}
+  });
+
   $("assets-list").addEventListener("click", async (event) => {
     const b=event.target.closest("[data-generate-analysis]");if(!b)return;
     b.disabled=true;b.textContent="Analisi…";
