@@ -90,3 +90,67 @@ button:active{transform:translateY(1px)}
  .fundamental-row{align-items:flex-start}
  .market-panel .section-head{align-items:flex-start}
 }
+
+/* Dashboard structure: Fineco-inspired wealth workspace */
+.shell{max-width:1500px;padding-left:24px;padding-right:24px}
+.topbar{margin-left:-24px;margin-right:-24px;padding-left:24px;padding-right:24px}
+.topbar-right{display:flex;align-items:center;gap:14px}
+.app-layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:26px;align-items:start}
+.sidebar{position:sticky;top:18px;min-height:calc(100vh - 36px);background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 13px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.sidebar-label{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#91a0b0;padding:4px 11px 14px}
+.nav-link{display:flex;align-items:center;gap:12px;text-decoration:none;color:#53657a;padding:11px;border-radius:7px;font-size:13px;font-weight:650;margin:2px 0}
+.nav-link:hover{background:#f3f7f6;color:var(--accent)}
+.nav-link.active{background:#eaf4f0;color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.nav-link:first-letter{font-size:17px}
+.sidebar-bottom{margin-top:auto;border-top:1px solid var(--line);padding:17px 9px 3px;font-size:12px;color:#53657a;line-height:1.8}
+.sidebar-bottom small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.sidebar-logout{width:100%;margin-top:14px;font-size:11px;padding:8px}
+.dashboard{min-width:0}
+.page-heading{display:flex;align-items:center;justify-content:space-between;margin:9px 0 18px}
+.page-heading h1{font-size:32px;line-height:1.15;letter-spacing:-1px;color:var(--navy);margin:4px 0}
+.page-heading .muted{margin:4px 0 0;font-size:13px}
+.market-state{display:flex;align-items:center;gap:8px;background:#edf5f1;color:#3c6759;border:1px solid #d8e9e1;border-radius:30px;padding:8px 13px;font-size:11px;font-weight:700}
+.live-dot{display:inline-block;width:7px;height:7px;background:#23966b;border-radius:50%;margin-right:5px}
+.notice{margin:16px 0}
+.metrics{gap:12px;margin:16px 0}
+.metric{border-radius:10px;padding:17px 19px}
+.metric-top{display:flex;justify-content:space-between;align-items:center;color:#718096;font-size:9px;letter-spacing:1px;font-weight:800}
+.metric-top b{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#edf3f6;color:#698096;font-size:10px}
+.metric strong{font-size:29px;margin:10px 0 3px}
+.metric small{font-size:11px}
+.watch-panel{margin:0 0 17px}
+.panel-tag,.source-tag{display:inline-flex;align-items:center;border:1px solid #dce8e2;background:#f4f8f6;color:#58766b;border-radius:5px;padding:5px 8px;font-size:9px;font-weight:800;letter-spacing:.7px;white-space:nowrap}
+.inline-form{max-width:720px}
+.inline-form input{background:#fbfcfd}
+.table-heading{display:flex;justify-content:space-between;padding:18px 0 7px;color:#9aa7b4;font-size:9px;font-weight:800;letter-spacing:1px}
+.asset-row{padding:14px 0}
+.asset-row>div:first-child{min-width:0}
+.asset-row strong{font-size:14px}
+.asset-row small{display:block;max-width:540px}
+.asset-actions>small{font-weight:750;color:#52677b}
+.data-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:17px;align-items:start}
+.data-grid>.panel{margin:0;min-width:0}
+.subsection{border-top:1px solid var(--line);margin-top:19px;padding-top:16px}
+.subsection h3,.subhead h3{margin:0;color:var(--navy);font-size:14px}
+.subsection>.muted,.subsection p.muted{font-size:11px;margin:4px 0 10px}
+.subhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reports-panel{margin-top:17px}
+.footer{margin-top:22px}
+@media(max-width:900px){.app-layout{grid-template-columns:1fr;gap:13px}.sidebar{position:static;min-height:0;display:flex;flex-direction:row;align-items:center;gap:5px;padding:8px;overflow-x:auto}.sidebar-label,.sidebar-bottom{display:none}.nav-link{white-space:nowrap;margin:0;padding:9px 11px}.data-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){
+ .shell{padding:0 12px 30px}.topbar{margin-left:-12px;margin-right:-12px;padding:12px}
+ .app-layout{gap:10px}.sidebar{border-radius:9px;gap:2px;padding:5px}
+ .nav-link{font-size:11px;padding:8px 9px;gap:6px}
+ .page-heading{align-items:flex-start;gap:8px}.page-heading h1{font-size:27px}
+ .market-state{font-size:9px;padding:6px 8px;white-space:nowrap}
+ .metrics{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:13px}.metric strong{font-size:25px}
+ .data-grid{grid-template-columns:1fr}
+ .watch-panel .section-head{align-items:flex-start}
+ .panel-tag{display:none}
+ .table-heading{display:none}
+ .asset-row{gap:9px}
+ .asset-actions{display:grid;grid-template-columns:auto 1fr 1fr;width:100%}
+ .asset-actions>small{grid-column:1/-1}
+ .fundamental-row{gap:8px}
+ .topbar-right .status{font-size:9px}
+}
